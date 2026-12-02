@@ -554,7 +554,48 @@ def bloque_calidad() -> list[Hallazgo]:
     except FileNotFoundError:
         out.append(pendiente("CAL-4", "Ley de programa incompleta",
                              "correr 06_validar.py"))
+    cal5 = hallazgo_cal5()
+    if cal5:
+        out.append(cal5)
     return out
+
+
+def hallazgo_cal5() -> Hallazgo | None:
+    """CAL-5 — re-extracciones del cierre anual (15d, respuesta de DIPRES)."""
+    try:
+        t = leer("extracciones_dipres.csv")
+    except FileNotFoundError:
+        return None          # solo existe si DIPRES respondió
+    c = t[t.registro_completo]
+    n, tot = int(c.reextraidos_despues_cierre.sum()), int(c.capitulos.sum())
+    anios = f"{int(c.anio.min())} y {int(c.anio.max())}"
+    peor = c.loc[c.max_dias_despues_cierre.idxmax()]
+    r18 = t[t.anio == 2018]
+    nota18 = (f" En 2018, con registro incompleto, {int(r18.reextraidos.iloc[0])} de "
+              f"{int(r18.capitulos.iloc[0])} capítulos se volvieron a extraer, el "
+              f"último el {pd.Timestamp(r18.ultima_extraccion.iloc[0]):%d-%m-%Y}." if len(r18) else "")
+    desp = int(t.reextraidos_despues_descarga.sum())
+    return Hallazgo(
+        "CAL-5", "El cierre anual se vuelve a extraer años después, sin un "
+                 "procedimiento que lo regule ni lo informe",
+        f"Según las fechas que entregó DIPRES, entre {anios} se volvió a extraer "
+        f"de SIGFE la ejecución de diciembre de {n} de {tot} capítulos·año "
+        f"({pct(n / tot * 100, signo=False)}), siempre después del cierre de fines "
+        f"de enero. La mayor demora: {num(peor.max_dias_despues_cierre)} días "
+        f"({num(peor.max_dias_despues_cierre / 365, 1)} años) después del cierre "
+        f"del año {int(peor.anio)}.{nota18} De esas "
+        f"re-extracciones, {desp} son posteriores a la descarga de este proyecto.",
+        "Un dato publicado que puede cambiar debería informar su fecha de "
+        "extracción y sus versiones. DIPRES informa que no existe un documento o "
+        "procedimiento formal que regule el cambio de cifras en datos.gob.cl por "
+        "re-extracciones, y el dataset no trae la fecha de extracción.",
+        "15d_extracciones_dipres.py → extracciones_dipres.csv; respuesta de "
+        "DIPRES por Ley 20.285 (Ord. N° 3093, 27-11-2026)",
+        "DIPRES señala que una re-extracción generalmente no afecta la ejecución "
+        "publicada; no se midió cuántas cambiaron cifras. Las re-extracciones "
+        "se hacen por oficio, por decisión de la autoridad o a pedido de la CGR. "
+        "El registro existe desde 2018 (incompleto ese año); para 2017 no hay.",
+        solidez="alta")
 
 
 # =====================================================
@@ -1017,7 +1058,8 @@ def bloque_validacion() -> list[Hallazgo]:
     conciliada = bool(respuesta)
     out.append(Hallazgo(
         "VAL-2", ("La ejecución publicada difiere de la de Contraloría por "
-                  "criterios que ninguna de las dos publica") if conciliada else
+                  "reglas de exposición que DIPRES no publica junto al dato")
+                 if conciliada else
                  ("La ejecución publicada difiere de la de Contraloría en "
                   "líneas puntuales, siempre las mismas"),
         f"El devengado por partida cuadra en {ok} de {len(d)} partida·año·"
@@ -1044,10 +1086,11 @@ def bloque_validacion() -> list[Hallazgo]:
         "Gobiernos Regionales se excluye del conteo: la CGR obtiene su "
         "ejecución de otra fuente (información por región).",
         solidez="media",
-        explicacion=("La respuesta de la CGR confirma, con sus propias cifras "
-        "por subtítulo, los criterios que se habían inferido desde afuera. "
-        "Queda por explicar por qué difieren: DIPRES tiene pendiente su "
-        "respuesta a la consulta por Ley 20.285.") if conciliada else
+        explicacion=("La CGR (oficio 216260-2026) entregó su detalle por "
+        "subtítulo y DIPRES (Ord. N° 3093, 27-11-2026) sus reglas internas de "
+        "neteo y exposición, que no se publican junto al dataset. DIPRES "
+        "informó que no tiene conciliaciones ni documentos de trabajo que "
+        "comparen su ejecución con la de la CGR.") if conciliada else
         ("Tres tipos, según dónde cae la diferencia: (1) "
         "consolidación: en Salud la CGR elimina menos transferencias internas "
         "que DIPRES (queda entre la partida consolidada y la suma de "
@@ -1063,12 +1106,14 @@ def bloque_validacion() -> list[Hallazgo]:
 
 
 CRITERIOS_CGR = [
-    ("subt30_sin_registro", "gasto en el subtítulo 30 (adquisición de activos "
-     "financieros) que la CGR registra y el dataset no"),
-    ("subt32_prestamos", "el subtítulo 32 (préstamos), con signo o valor "
-     "distinto"),
-    ("transferencias", "transferencias internas que DIPRES y la CGR eliminan "
-     "por montos distintos"),
+    ("subt30_sin_registro", "compras de divisas que la CGR registra como gasto "
+     "(subtítulo 30) y DIPRES como ingreso negativo en 11.03.002 (regla 1.2 de "
+     "sus reglas de neteo)"),
+    ("subt32_prestamos", "recuperaciones de anticipos a contratistas que DIPRES "
+     "resta dentro del subtítulo 32 hasta 2019 y la CGR no (regla 1.3)"),
+    ("transferencias", "transferencias internas que DIPRES elimina según las "
+     "cuentas que identifican la ley y los decretos (regla 1.1) y la CGR según "
+     "las transferencias efectivas"),
 ]
 
 
@@ -1092,8 +1137,16 @@ def _respuesta_cgr(nombres) -> str:
     per = k[k.perimetro_gore]
     perimetro = (f" En Interior {', '.join(map(str, sorted(per.anio.unique())))} "
                  f"la diferencia es de perímetro: la CGR suma lo que gastan los "
-                 f"Gobiernos Regionales y el dataset lo que se les transfiere."
+                 f"Gobiernos Regionales y el dataset lo que se les transfiere "
+                 f"(regla 1.4: desde 2022 DIPRES los excluye)."
                  if len(per) else "")
+    verif = ""
+    for col, regla in [("regla_1_2", "1.2"), ("regla_1_3", "1.3")]:
+        if col in k:
+            x = k[k[col].notna()]
+            if len(x):
+                n = int(x[col].astype(str).str.lower().eq("true").sum())
+                verif += f" La regla {regla} explica al peso {n} de {len(x)} de esos casos."
     general = ""
     try:
         t = leer("conciliacion_cgr_transferencias.csv")
@@ -1131,7 +1184,8 @@ def _respuesta_cgr(nombres) -> str:
         pass
     return (f" La CGR respondió por Ley 20.285 con su detalle por subtítulo para "
             f"{len(k)} partida·año·moneda: {expl} de {len(resto)} se explican por "
-            f"completo con " + "; ".join(partes) + "." + perimetro + general + total)
+            f"completo con " + "; ".join(partes) + "." + verif + perimetro
+            + general + total)
 
 
 def _val3() -> Hallazgo:
@@ -1462,4 +1516,4 @@ if __name__ == "__main__":
             else:
                 reg.ok("hallazgo", h.codigo)
     print(f"\n  Informe: {SALIDA}")
-    reg.emitir()
+    reg.emitir()

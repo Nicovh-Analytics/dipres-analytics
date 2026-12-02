@@ -51,3 +51,35 @@ def test_los_componentes_suman_la_diferencia():
     suma = sum(r[c] for c in m.COMPONENTES)
     assert suma == pytest.approx(r.diferencia)
     assert r.otros_subtitulos == -10
+
+
+def test_reglas_de_dipres_explican_subt_30_y_32(monkeypatch):
+    # RREE 2017: compra de divisas en 11.03.002; Poder Judicial: recuperación
+    # de anticipos en 32.06.002 (cifras reales, miles)
+    t = pd.DataFrame([
+        {"anio": 2017, "moneda": "PESOS", "partida": 6, "diferencia": -6410046,
+         "subt30_sin_registro": -6410031, "subt32_prestamos": 0},
+        {"anio": 2018, "moneda": "PESOS", "partida": 3, "diferencia": -13432722,
+         "subt30_sin_registro": 0, "subt32_prestamos": -13432709},
+        {"anio": 2019, "moneda": "PESOS", "partida": 3, "diferencia": -10591761,
+         "subt30_sin_registro": 0, "subt32_prestamos": -5000000},   # no calza
+        {"anio": 2022, "moneda": "PESOS", "partida": 5, "diferencia": -265236490,
+         "subt30_sin_registro": 0, "subt32_prestamos": -3364209},   # regla ya no rige
+    ])
+    cuentas = pd.DataFrame([
+        {"anio": 2017, "moneda": "PESOS", "partida": 6, "ds_11_03_002": -6410032, "ds_32_06_002": 0},
+        {"anio": 2018, "moneda": "PESOS", "partida": 3, "ds_11_03_002": 0, "ds_32_06_002": -13432709},
+        {"anio": 2019, "moneda": "PESOS", "partida": 3, "ds_11_03_002": 0, "ds_32_06_002": -10591778},
+    ])
+    monkeypatch.setattr(m, "cuentas_reglas", lambda: cuentas)
+
+    class R:
+        def __init__(self): self.n = []
+        def ok(self, *a, **k): self.n.append(("ok", a[1]))
+        def warn(self, *a, **k): self.n.append(("warn", a[1]))
+    reg = R()
+    r = m.verificar_reglas(reg, t)
+    assert bool(r.regla_1_2.iloc[0]) and pd.isna(r.regla_1_2.iloc[1])
+    assert bool(r.regla_1_3.iloc[1]) and not bool(r.regla_1_3.iloc[2])
+    assert pd.isna(r.regla_1_3.iloc[3])
+    assert ("warn", "regla 1.3 (recuperación de anticipos en 32.06.002): explica 1 de 2 casos al peso") in reg.n

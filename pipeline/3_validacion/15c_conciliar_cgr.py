@@ -28,6 +28,19 @@ B) Transferencias eliminadas, todas las partidas: lo que elimina la CGR
 C) Cada diferencia de VAL-2 (devengado, 15b) contra lo anterior: se explica
    por la respuesta de la CGR (A), solo por las transferencias (B), o no.
 
+Reglas de DIPRES (respuesta Ord. N° 3093, 27-11-2026, "Reglas de Negocio de
+Neteo y Exposición de Información de Presupuesto y Ejecución"). Dos de los
+componentes de A se verifican con el dataset:
+  regla 1.2  la compra de divisas (30.03) se expone como ingreso negativo en
+             11.03.002: el subt. 30 que solo tiene la CGR debe ser igual a
+             ese 11.03.002 (con signo contrario a la CGR)
+  regla 1.3  hasta 2019, las recuperaciones de anticipos a contratistas
+             (12.06) se restan en 32.06.002: la diferencia del subt. 32 debe
+             ser igual a ese 32.06.002
+La regla 1.1 (transferencias que se consolidan: las que la ley o los
+decretos identifican) y la 1.4 (Gobiernos Regionales fuera desde 2022)
+explican las transferencias y el perímetro, pero no se pueden recalcular.
+
 Controles: ❌ si el desglose de la CGR no suma su propio total (hoja 2) o si
 el neto del dataset no es el que usó el 15b; ⚠ por cada criterio que explica
 una diferencia (hallazgo de la fuente) y si queda una parte sin explicar.
@@ -56,7 +69,8 @@ MONEDA = {"CLP": "PESOS", "USD": "DOLARES"}
 ESCALA_15B = {"PESOS": 1_000, "DOLARES": 1}    # 15b: millones de $ / miles de US$
 GORE_CGR, INTERIOR = 88, 5      # la respuesta separa los GORE; el IGFE los suma
 GORE_DATASET = 31               # desde 2023: la CGR los toma de la información regional
-TOL = 2_000                     # miles: 2 millones de $ o 2 millones de US$
+ULTIMO_ANIO_ANTICIPOS = 2019    # regla 1.3 de DIPRES (Ord. 3093)
+TOL = 2_000                    # miles: 2 millones de $ o 2 millones de US$
 COMPONENTES = ["subt30_sin_registro", "subt32_prestamos", "transferencias",
                "otros_subtitulos"]
 
@@ -162,6 +176,45 @@ def descomponer(cgr: pd.DataFrame, ds: pd.DataFrame) -> pd.DataFrame:
              .reset_index())
 
 
+def cuentas_reglas() -> pd.DataFrame:
+    """11.03.002 y 32.06.002 del dataset (programa, diciembre), en miles."""
+    c = pd.read_csv(DIRS["consolidado"] / "cruce_programa.csv", encoding="utf-8-sig",
+                    low_memory=False,
+                    usecols=["Año", "Mes", "Moneda", "Partida", "Subtítulo", "Item",
+                             "Asignación", "ejecucion_acumulada"])
+    c = c[(c.Mes.map(MES_A_NUM) == 12) & (c.Item.isin([3, 6]))
+          & (c["Asignación"] == 2) & c["Subtítulo"].isin([11, 32])]
+    c["Moneda"] = c.Moneda.str.upper()
+    c["cuenta"] = c["Subtítulo"].map({11: "ds_11_03_002", 32: "ds_32_06_002"})
+    c = c[((c["Subtítulo"] == 11) & (c.Item == 3)) | ((c["Subtítulo"] == 32) & (c.Item == 6))]
+    out = c.pivot_table(index=["Año", "Moneda", "Partida"], columns="cuenta",
+                        values="ejecucion_acumulada", aggfunc="sum")
+    out.index.names = ["anio", "moneda", "partida"]
+    return out.reindex(columns=["ds_11_03_002", "ds_32_06_002"]).fillna(0).reset_index()
+
+
+def verificar_reglas(reg: Registro, t: pd.DataFrame) -> pd.DataFrame:
+    t = t.merge(cuentas_reglas(), on=["anio", "moneda", "partida"], how="left")
+    t[["ds_11_03_002", "ds_32_06_002"]] = t[["ds_11_03_002", "ds_32_06_002"]].fillna(0)
+    tol = np.maximum(TOL, 0.01 * t.diferencia.abs())
+    t["regla_1_2"] = np.where(t.subt30_sin_registro.abs() > TOL,
+                              (t.subt30_sin_registro - t.ds_11_03_002).abs() <= tol, pd.NA)
+    # la regla 1.3 rige hasta 2019; después, una diferencia en el subt. 32
+    # no es recuperación de anticipos (2022/05 cae en el perímetro de la 1.4)
+    t["regla_1_3"] = np.where((t.subt32_prestamos.abs() > TOL)
+                              & (t.anio <= ULTIMO_ANIO_ANTICIPOS),
+                              (t.subt32_prestamos - t.ds_32_06_002).abs() <= tol, pd.NA)
+    for col, texto in [("regla_1_2", "regla 1.2 (operaciones de cambio en 11.03.002)"),
+                       ("regla_1_3", "regla 1.3 (recuperación de anticipos en 32.06.002)")]:
+        x = t[t[col].notna()]
+        if not len(x):
+            continue
+        n = int(x[col].astype(bool).sum())
+        (reg.ok if n == len(x) else reg.warn)(
+            "reglas_dipres", f"{texto}: explica {n} de {len(x)} casos al peso")
+    return t
+
+
 def parte_a(reg: Registro) -> pd.DataFrame | None:
     cgr = respuesta_detalle()
     tot = respuesta_totales()
@@ -198,6 +251,7 @@ def parte_a(reg: Registro) -> pd.DataFrame | None:
     except FileNotFoundError:
         reg.warn("dataset", "falta validacion_cgr.csv: correr 15b antes")
 
+    t = verificar_reglas(reg, t)
     t["sin_explicar"] = t.otros_subtitulos
     # Explicado si lo que queda no pasa de TOL ni del 1% de la diferencia
     t["explicada"] = t.sin_explicar.abs() <= np.maximum(TOL, 0.01 * t.diferencia.abs())
@@ -333,4 +387,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main()

@@ -1,6 +1,7 @@
 patron,url,organismo,obtencion,descripcion
 externo/cgr/IGFE *.pdf,https://www.contraloria.cl/web/cgr/igfe,Contraloría General de la República,manual,"Informe de la Gestión Financiera del Estado, un PDF por año (15b)"
 externo/cgr/OF*.xlsx,,Contraloría General de la República,respuesta Ley 20.285,"Oficio 216260-2026: devengado vigente en SICOGEN, detalle por subtítulo y transferencias eliminadas (15c). Sin URL: llegó por el portal de Transparencia"
+externo/dipres/OF3093*,,DIPRES,respuesta Ley 20.285,"Ord. N° 3093 (27-11-2026): fechas de extracción del cierre de diciembre por capítulo (15d) y reglas de neteo y exposición (15c). Sin URL: llegó por el portal de Transparencia"
 externo/deuda/*.pdf,https://www.dipres.gob.cl/598/w3-propertyvalue-15500.html,DIPRES,manual,"Deuda Bruta del Gobierno Central: pestaña del año, reporte trimestral; guardado como dic_AAAA.pdf o mar/jun/sep_AAAA.pdf (11c)"
 externo/bcch/*.csv,https://si3.bcentral.cl/siete/ES/Siete/Cuadro/CAP_TIPO_CAMBIO/MN_TIPO_CAMBIO4/DOLAR_OBS_ADO,Banco Central de Chile (Base de Datos Estadísticos),manual,"Dólar observado, frecuencia anual (promedio). Respaldo de los valores de TC_OBSERVADO_BDE en dominio.py; ningún script lo lee"
 externo/tipo_cambio/*.csv,https://mindicador.cl/api,mindicador.cl (series del Banco Central),script 04_tipos_cambio,"Dólar, euro y UF diarios; anual.csv es su promedio"

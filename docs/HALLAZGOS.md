@@ -1,6 +1,6 @@
 # Hallazgos — Presupuesto del Gobierno Central de Chile, 2017-2025
 
-> Generado por `21_sintesis.py` el 16-11-2026 desde los reportes del pipeline. No editar a mano: las cifras se regeneran.
+> Generado por `21_sintesis.py` el 02-12-2026 desde los reportes del pipeline. No editar a mano: las cifras se regeneran.
 
 ## Alcance
 
@@ -46,8 +46,9 @@ Los hallazgos responden la segunda pregunta del proyecto —si el dato publicado
 | CAL-1 | Los descuadres entre niveles de DIPRES se explican por instituciones creadas a mitad de año | alta |
 | CAL-2 | Los archivos de DIPRES requieren correcciones puntuales para leerse completos | alta |
 | CAL-4 | La ley a nivel programa publica totales que su propio detalle no suma | alta |
+| CAL-5 | El cierre anual se vuelve a extraer años después, sin un procedimiento que lo regule ni lo informe | alta |
 | VAL-1 | El presupuesto publicado por DIPRES coincide con el de Contraloría | alta |
-| VAL-2 | La ejecución publicada difiere de la de Contraloría por criterios que ninguna de las dos publica | media |
+| VAL-2 | La ejecución publicada difiere de la de Contraloría por reglas de exposición que DIPRES no publica junto al dato | media |
 | VAL-3 | La emisión de bonos de los reportes de deuda cuadra con el endeudamiento ejecutado | alta |
 | MON-1 | Un tercio de las líneas que declaran los programas sociales no calza con la ejecución presupuestaria | alta |
 | MON-2 | Las bases de monitoreo dejaron de publicar la línea presupuestaria de cada programa | media |
@@ -275,6 +276,16 @@ Los hallazgos responden la segunda pregunta del proyecto —si el dato publicado
 
 **Alcance.** El total del subtítulo y los niveles capítulo y superiores no se ven afectados: el análisis los usa en vez de la suma del detalle. El desglose parcial por asignación es menor: la ley se aprueba por subtítulo. Detalle en CALIDAD_FUENTE.md §14.
 
+### CAL-5 · El cierre anual se vuelve a extraer años después, sin un procedimiento que lo regule ni lo informe
+
+**Condición.** Según las fechas que entregó DIPRES, entre 2019 y 2025 se volvió a extraer de SIGFE la ejecución de diciembre de 167 de 1671 capítulos·año (10,0%), siempre después del cierre de fines de enero. La mayor demora: 1.294 días (3,5 años) después del cierre del año 2022. En 2018, con registro incompleto, 70 de 179 capítulos se volvieron a extraer, el último el 19-07-2022. De esas re-extracciones, 2 son posteriores a la descarga de este proyecto.
+
+**Criterio.** Un dato publicado que puede cambiar debería informar su fecha de extracción y sus versiones. DIPRES informa que no existe un documento o procedimiento formal que regule el cambio de cifras en datos.gob.cl por re-extracciones, y el dataset no trae la fecha de extracción.
+
+**Evidencia.** `15d_extracciones_dipres.py → extracciones_dipres.csv; respuesta de DIPRES por Ley 20.285 (Ord. N° 3093, 27-11-2026)`
+
+**Alcance.** DIPRES señala que una re-extracción generalmente no afecta la ejecución publicada; no se midió cuántas cambiaron cifras. Las re-extracciones se hacen por oficio, por decisión de la autoridad o a pedido de la CGR. El registro existe desde 2018 (incompleto ese año); para 2017 no hay.
+
 ## Validación externa
 
 ### VAL-1 · El presupuesto publicado por DIPRES coincide con el de Contraloría
@@ -287,11 +298,11 @@ Los hallazgos responden la segunda pregunta del proyecto —si el dato publicado
 
 **Alcance.** La CGR recibe los datos desde SIGFE, el mismo sistema de origen que DIPRES, pero los compila y valida por su cuenta. La prueba verifica la agregación que publica DIPRES, no el registro de cada servicio. Los tribunales, el CPLT, el INDH y la Defensoría de la Niñez figuran en el IGFE pero no como partida en datos.gob.cl.
 
-### VAL-2 · La ejecución publicada difiere de la de Contraloría por criterios que ninguna de las dos publica
+### VAL-2 · La ejecución publicada difiere de la de Contraloría por reglas de exposición que DIPRES no publica junto al dato
 
 ![Ejecución DIPRES vs Contraloría](graficos/val2_dataset_vs_cgr.png)
 
-**Condición.** El devengado por partida cuadra en 200 de 310 partida·año·moneda. En las diferencias (sin Gobiernos Regionales), el dataset informa menos que la CGR en 97 de 107 casos, y en 84 la diferencia es menor al 1% de la partida. De los 85 partida·año con diferencia que tienen desglose por subtítulo en el IGFE, en 74 el 80% o más se concentra en un solo grupo. Se repite en los mismos lugares: Ministerio de Defensa Nacional, inversiones (US$) (8 años); Ministerio de Salud, transferencias (7 años); Ministerio de Relaciones Exteriores, inversiones (7 años); Ministerio de Educación, transferencias (5 años). La propia CGR corrigió en informes posteriores el devengado de 17 partida·año (el mayor: Ministerio de Obras Públicas 2018, 133.994 millones de $); la comparación usa la cifra corregida. La CGR respondió por Ley 20.285 con su detalle por subtítulo para 29 partida·año·moneda: 28 de 28 se explican por completo con gasto en el subtítulo 30 (adquisición de activos financieros) que la CGR registra y el dataset no (14 casos: Ministerio de Relaciones Exteriores, Ministerio de Defensa Nacional); el subtítulo 32 (préstamos), con signo o valor distinto (5 casos: Poder Judicial, Ministerio del Interior, Ministerio de Salud); transferencias internas que DIPRES y la CGR eliminan por montos distintos (4 casos: Ministerio del Interior, Ministerio de Salud). En Interior 2022 la diferencia es de perímetro: la CGR suma lo que gastan los Gobiernos Regionales y el dataset lo que se les transfiere. Con la lista completa de transferencias que elimina la CGR (todas las partidas), DIPRES elimina un monto distinto en 51 de 136 partida·año·moneda, de 12 partidas; en 48 de ellos DIPRES elimina más. En total, 84 de 110 diferencias de devengado quedan explicadas, del todo o en parte: 27 con el detalle de la respuesta, 49 solo por las transferencias eliminadas, 4 en parte por ellas y 4 por el perímetro de los Gobiernos Regionales; las 26 restantes están en Ministerio de Defensa Nacional (6), Ministerio de Justicia y Derechos Humanos (4), Ministerio de Obras Públicas (4), Ministerio de Educación (3) y otras.
+**Condición.** El devengado por partida cuadra en 200 de 310 partida·año·moneda. En las diferencias (sin Gobiernos Regionales), el dataset informa menos que la CGR en 97 de 107 casos, y en 84 la diferencia es menor al 1% de la partida. De los 85 partida·año con diferencia que tienen desglose por subtítulo en el IGFE, en 74 el 80% o más se concentra en un solo grupo. Se repite en los mismos lugares: Ministerio de Defensa Nacional, inversiones (US$) (8 años); Ministerio de Salud, transferencias (7 años); Ministerio de Relaciones Exteriores, inversiones (7 años); Ministerio de Educación, transferencias (5 años). La propia CGR corrigió en informes posteriores el devengado de 17 partida·año (el mayor: Ministerio de Obras Públicas 2018, 133.994 millones de $); la comparación usa la cifra corregida. La CGR respondió por Ley 20.285 con su detalle por subtítulo para 29 partida·año·moneda: 28 de 28 se explican por completo con compras de divisas que la CGR registra como gasto (subtítulo 30) y DIPRES como ingreso negativo en 11.03.002 (regla 1.2 de sus reglas de neteo) (14 casos: Ministerio de Relaciones Exteriores, Ministerio de Defensa Nacional); recuperaciones de anticipos a contratistas que DIPRES resta dentro del subtítulo 32 hasta 2019 y la CGR no (regla 1.3) (5 casos: Poder Judicial, Ministerio del Interior, Ministerio de Salud); transferencias internas que DIPRES elimina según las cuentas que identifican la ley y los decretos (regla 1.1) y la CGR según las transferencias efectivas (4 casos: Ministerio del Interior, Ministerio de Salud). La regla 1.2 explica al peso 14 de 14 de esos casos. La regla 1.3 explica al peso 4 de 4 de esos casos. En Interior 2022 la diferencia es de perímetro: la CGR suma lo que gastan los Gobiernos Regionales y el dataset lo que se les transfiere (regla 1.4: desde 2022 DIPRES los excluye). Con la lista completa de transferencias que elimina la CGR (todas las partidas), DIPRES elimina un monto distinto en 51 de 136 partida·año·moneda, de 12 partidas; en 48 de ellos DIPRES elimina más. En total, 84 de 110 diferencias de devengado quedan explicadas, del todo o en parte: 27 con el detalle de la respuesta, 49 solo por las transferencias eliminadas, 4 en parte por ellas y 4 por el perímetro de los Gobiernos Regionales; las 26 restantes están en Ministerio de Defensa Nacional (6), Ministerio de Justicia y Derechos Humanos (4), Ministerio de Obras Públicas (4), Ministerio de Educación (3) y otras.
 
 **Criterio.** Devengado del IGFE (cifra más reciente publicada por la CGR para cada año) contra ejecución acumulada a diciembre de cruce_partida, total y por grupo de subtítulos (tabla de gastos devengados por partida y subtítulo del IGFE).
 
@@ -299,7 +310,7 @@ Los hallazgos responden la segunda pregunta del proyecto —si el dato publicado
 
 **Alcance.** Ambas fuentes cubren los mismos servicios en las partidas revisadas (conteo de servicios del IGFE vs capítulos del dataset). La CGR consolida datos recibidos hasta febrero o marzo del año siguiente. Los IGFE no explican las diferencias ni concilian con DIPRES, y la CGR no publica cifras bajo el nivel partida: el detalle por subtítulo y la lista de transferencias eliminadas vienen de su respuesta por Ley 20.285 (oficio 216260-2026), que cubre solo las partidas consultadas. Gobiernos Regionales se excluye del conteo: la CGR obtiene su ejecución de otra fuente (información por región).
 
-**Explicación de la diferencia.** La respuesta de la CGR confirma, con sus propias cifras por subtítulo, los criterios que se habían inferido desde afuera. Queda por explicar por qué difieren: DIPRES tiene pendiente su respuesta a la consulta por Ley 20.285.
+**Explicación de la diferencia.** La CGR (oficio 216260-2026) entregó su detalle por subtítulo y DIPRES (Ord. N° 3093, 27-11-2026) sus reglas internas de neteo y exposición, que no se publican junto al dataset. DIPRES informó que no tiene conciliaciones ni documentos de trabajo que comparen su ejecución con la de la CGR.
 
 ### VAL-3 · La emisión de bonos de los reportes de deuda cuadra con el endeudamiento ejecutado
 
